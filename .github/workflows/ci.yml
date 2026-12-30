@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Sync dependencies (CPU-only offline test suite)
+        run: uv sync --dev
+
+      - name: Lint with ruff
+        run: uv run ruff check src tests scripts
+
+      - name: Run offline unit tests
+        run: uv run pytest -v
+
+      - name: Run dry-run evaluation pipeline
+        run: uv run python -m ft_dpo.evaluate --dry-run

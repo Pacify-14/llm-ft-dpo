@@ -1,0 +1,32 @@
+{
+  "dry_run": true,
+  "stages": {
+    "base": {
+      "rouge_l": 0.0455,
+      "token_f1": 0.0455,
+      "numeric_exact_match": 0.0,
+      "mismatch_refusal_acc": 0.0,
+      "n_in_context": 2,
+      "n_numeric": 2,
+      "n_mismatch": 2
+    },
+    "sft": {
+      "rouge_l": 0.9667,
+      "token_f1": 0.9667,
+      "numeric_exact_match": 0.5,
+      "mismatch_refusal_acc": 0.5,
+      "n_in_context": 2,
+      "n_numeric": 2,
+      "n_mismatch": 2
+    },
+    "sft_dpo": {
+      "rouge_l": 1.0,
+      "token_f1": 1.0,
+      "numeric_exact_match": 1.0,
+      "mismatch_refusal_acc": 1.0,
+      "n_in_context": 2,
+      "n_numeric": 2,
+      "n_mismatch": 2
+    }
+  }
+}

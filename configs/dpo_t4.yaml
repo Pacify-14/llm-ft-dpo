@@ -1,0 +1,35 @@
+model_name: Qwen/Qwen2.5-3B-Instruct
+sft_adapter_dir: outputs/sft_qwen25_3b/adapter
+seed: 42
+precision: auto
+
+dataset:
+  train_path: data/processed/dpo_train.jsonl
+  val_path: data/processed/dpo_val.jsonl
+  max_train_samples: 800
+  max_val_samples: 100
+
+quantization:
+  load_in_4bit: true
+  bnb_4bit_quant_type: nf4
+  bnb_4bit_use_double_quant: true
+
+training:
+  output_dir: outputs/dpo_qwen25_3b
+  num_train_epochs: 1
+  per_device_train_batch_size: 2
+  per_device_eval_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 5.0e-5
+  beta: 0.1
+  lr_scheduler_type: cosine
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  optim: paged_adamw_8bit
+  gradient_checkpointing: true
+  max_length: 1024
+  max_prompt_length: 768
+  logging_steps: 10
+  save_strategy: "no"
+  eval_strategy: epoch
+  report_to: none
