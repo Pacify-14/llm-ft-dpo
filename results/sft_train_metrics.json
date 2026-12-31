@@ -1,0 +1,16 @@
+{
+  "stage": "sft",
+  "model_name": "Qwen/Qwen2.5-3B-Instruct",
+  "precision": "float16",
+  "train_samples": 1500,
+  "val_samples": 200,
+  "elapsed_seconds": 1316.25,
+  "train_metrics": {
+    "train_runtime": 1315.85,
+    "train_samples_per_second": 2.28,
+    "train_steps_per_second": 0.143,
+    "total_flos": 1.1136561636655104e+16,
+    "train_loss": 0.7171308918202177,
+    "epoch": 2.0
+  }
+}

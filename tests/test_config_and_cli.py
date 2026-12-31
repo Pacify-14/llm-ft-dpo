@@ -23,12 +23,12 @@ def test_sft_and_dpo_configs_validate() -> None:
     assert sft_cfg.training.optim == "paged_adamw_8bit"
     assert sft_cfg.training.save_strategy == "no"
 
-    assert dpo_cfg.training.beta == 0.1
-    assert dpo_cfg.training.learning_rate == 5e-5
+    assert dpo_cfg.training.beta == 0.15
+    assert dpo_cfg.training.learning_rate == 2e-5
     assert dpo_cfg.training.max_length == 1024
     assert dpo_cfg.training.max_prompt_length == 768
     assert dpo_cfg.training.save_strategy == "no"
-    assert dpo_cfg.dataset.max_train_samples == 800
+    assert dpo_cfg.dataset.max_train_samples == 650
 
 
 def test_evaluate_dry_run_offline(tmp_path: Path) -> None:

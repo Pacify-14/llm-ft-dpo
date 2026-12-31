@@ -1,0 +1,18 @@
+{
+  "stage": "dpo",
+  "model_name": "Qwen/Qwen2.5-3B-Instruct",
+  "sft_adapter_dir": "outputs/sft_qwen25_3b/adapter",
+  "precision": "float16",
+  "beta": 0.15,
+  "train_pairs": 650,
+  "val_pairs": 100,
+  "elapsed_seconds": 610.92,
+  "train_metrics": {
+    "train_runtime": 610.4763,
+    "train_samples_per_second": 1.065,
+    "train_steps_per_second": 0.067,
+    "total_flos": 4854719384125440.0,
+    "train_loss": 0.24017487375474558,
+    "epoch": 1.0
+  }
+}

@@ -164,8 +164,17 @@ def build_dpo_pairs(
     rows: list[dict[str, str]],
     max_pairs: int | None = None,
     seed: int = 42,
+    n_factual: int | None = None,
+    n_refusal: int | None = None,
+    n_anti_refusal: int | None = None,
 ) -> list[dict[str, str]]:
-    """Build 50% numeric-grounding / faithfulness pairs and 50% context-mismatch refusal pairs."""
+    """Build balanced DPO preference pairs with anti-over-refusal regularization.
+
+    Default calibrated split ratio (300 : 250 : 100 = 650 train pairs):
+    - ``numeric_grounding``: valid in-context answer (chosen) vs. perturbed answer (rejected)
+    - ``mismatch_refusal``: REFUSAL_TEXT (chosen) vs. ungrounded answer on mismatched filing (rejected)
+    - ``anti_over_refusal``: valid in-context answer (chosen) vs. REFUSAL_TEXT (rejected)
+    """
     rng = random.Random(seed)
     pool = list(rows)
     rng.shuffle(pool)
@@ -176,13 +185,19 @@ def build_dpo_pairs(
     all_tickers = sorted(rows_by_ticker.keys())
     other_tickers_map = {t: [o for o in all_tickers if o != t] for t in all_tickers}
 
+    if n_factual is None or n_refusal is None or n_anti_refusal is None:
+        target_n = max_pairs if max_pairs is not None else len(pool)
+        n_factual = round(target_n * (300 / 650))
+        n_refusal = round(target_n * (250 / 650))
+        n_anti_refusal = max(0, target_n - n_factual - n_refusal)
+        if target_n >= 3 and n_anti_refusal == 0:
+            n_factual = max(1, n_factual - 1)
+            n_anti_refusal = 1
+
     pairs: list[dict[str, str]] = []
-    target_n = max_pairs if max_pairs is not None else len(pool)
-    n_faith = target_n // 2
-    n_refusal = target_n - n_faith
 
     # 1. Faithfulness / numeric perturbation pairs
-    for row in pool[:n_faith]:
+    for row in pool[:n_factual]:
         rejected = perturb_answer(row["answer"], rng)
         pairs.append(
             {
@@ -195,7 +210,7 @@ def build_dpo_pairs(
         )
 
     # 2. Context-mismatch refusal pairs
-    refusal_source = pool[n_faith:] + pool[:n_faith]
+    refusal_source = pool[n_factual:] + pool[:n_factual]
     added_refusals = 0
     for row in refusal_source:
         if added_refusals >= n_refusal:
@@ -213,6 +228,20 @@ def build_dpo_pairs(
             }
         )
         added_refusals += 1
+
+    # 3. Anti-over-refusal pairs (in-context valid answer chosen, REFUSAL_TEXT rejected)
+    anti_start = n_factual + n_refusal
+    anti_source = pool[anti_start:] + pool[:anti_start]
+    for row in anti_source[:n_anti_refusal]:
+        pairs.append(
+            {
+                "prompt": build_user_prompt(row["context"], row["question"]),
+                "chosen": row["answer"],
+                "rejected": REFUSAL_TEXT,
+                "pair_type": "anti_over_refusal",
+                "ticker": row["ticker"],
+            }
+        )
 
     rng.shuffle(pairs)
     return pairs
@@ -305,7 +334,7 @@ def main(
     seed: int = typer.Option(42, help="Deterministic random seed."),
     sft_train_size: int = typer.Option(1500, help="Max SFT training samples."),
     sft_val_size: int = typer.Option(200, help="Max SFT validation samples."),
-    dpo_train_size: int = typer.Option(800, help="Max DPO training preference pairs."),
+    dpo_train_size: int = typer.Option(650, help="Max DPO training preference pairs."),
     dpo_val_size: int = typer.Option(100, help="Max DPO validation preference pairs."),
     eval_in_context: int = typer.Option(200, help="Held-out in-context QA test samples."),
     eval_mismatch: int = typer.Option(50, help="Held-out mismatch refusal test traps."),

@@ -98,17 +98,25 @@ def test_perturb_answer_modifies_numeric_and_text_answers() -> None:
     assert "not stated in the filing" in perturbed_txt
 
 
-def test_build_dpo_pairs_has_both_grounding_and_refusal() -> None:
+def test_build_dpo_pairs_has_balanced_grounding_refusal_and_anti_refusal() -> None:
     pairs = build_dpo_pairs(SAMPLE_ROWS, max_pairs=6, seed=42)
     assert len(pairs) == 6
     pair_types = {p["pair_type"] for p in pairs}
-    assert pair_types == {"numeric_grounding", "mismatch_refusal"}
+    assert pair_types == {"numeric_grounding", "mismatch_refusal", "anti_over_refusal"}
 
     for pair in pairs:
         assert {"prompt", "chosen", "rejected", "pair_type", "ticker"}.issubset(pair.keys())
         assert pair["chosen"] != pair["rejected"]
         if pair["pair_type"] == "mismatch_refusal":
             assert pair["chosen"] == REFUSAL_TEXT
+        elif pair["pair_type"] == "anti_over_refusal":
+            assert pair["rejected"] == REFUSAL_TEXT
+            assert pair["chosen"] != REFUSAL_TEXT
+
+    explicit = build_dpo_pairs(SAMPLE_ROWS, n_factual=3, n_refusal=2, n_anti_refusal=1, seed=42)
+    assert len(explicit) == 6
+    counts = {t: sum(1 for p in explicit if p["pair_type"] == t) for t in pair_types}
+    assert counts == {"numeric_grounding": 3, "mismatch_refusal": 2, "anti_over_refusal": 1}
 
 
 def test_build_eval_set_counts_and_flags() -> None:

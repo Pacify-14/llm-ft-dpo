@@ -1,4 +1,4 @@
 stage,rouge_l,token_f1,numeric_exact_match,mismatch_refusal_acc,n_in_context,n_numeric,n_mismatch
-base,0.0455,0.0455,0.0,0.0,2,2,2
-sft,0.9667,0.9667,0.5,0.5,2,2,2
-sft_dpo,1.0,1.0,1.0,1.0,2,2,2
+base,0.4635,0.5129,0.8372,1.0,200,129,50
+sft,0.6533,0.6938,0.7442,0.0,200,129,50
+sft_dpo,0.6543,0.6973,0.7752,0.98,200,129,50
