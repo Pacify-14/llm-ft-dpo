@@ -25,7 +25,7 @@ def detect_precision(preference: str = "auto") -> PrecisionSettings:
 
     import torch
 
-    if torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+    if torch.cuda.is_available() and torch.cuda.get_device_capability(0)[0] >= 8:
         return PrecisionSettings(use_bf16=True, use_fp16=False, dtype_name="bfloat16")
     if torch.cuda.is_available():
         return PrecisionSettings(use_bf16=False, use_fp16=True, dtype_name="float16")
@@ -76,14 +76,26 @@ def load_base_model_and_tokenizer(
         tokenizer.pad_token = tokenizer.eos_token
     tokenizer.padding_side = "right"
 
+    import torch
+
+    compute_dtype = get_torch_dtype(precision)
     model_kwargs: dict[str, Any] = {
         "device_map": device_map,
-        "torch_dtype": get_torch_dtype(precision),
+        "torch_dtype": compute_dtype,
     }
     if quant.load_in_4bit:
         model_kwargs["quantization_config"] = build_bnb_config(quant, precision)
 
     model = AutoModelForCausalLM.from_pretrained(model_name, **model_kwargs)
+    if not precision.use_bf16:
+        # Cast any remaining bfloat16 params/buffers (e.g. norms, embeddings) so
+        # Turing (sm_75) GPUs never hit unsupported bf16 kernel errors.
+        for param in model.parameters():
+            if param.dtype == torch.bfloat16:
+                param.data = param.data.to(compute_dtype)
+        for buf in model.buffers():
+            if buf.dtype == torch.bfloat16:
+                buf.data = buf.data.to(compute_dtype)
     model.config.use_cache = False
     return model, tokenizer
 

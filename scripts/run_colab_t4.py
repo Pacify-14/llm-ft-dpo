@@ -38,11 +38,20 @@ def main() -> None:
     ckpt_dir = Path("checkpoints/results")
 
     _run([py, "-m", "pip", "install", "-q", "-e", "."])
-    _run([py, "-m", "ft_dpo.data_prep"])
+    if Path("data/processed/test.jsonl").exists() or Path("data/processed/eval_test.jsonl").exists():
+        print("\n>>> Skipping data_prep (processed test set already exists).", flush=True)
+    else:
+        _run([py, "-m", "ft_dpo.data_prep"])
+
     _run([py, "-m", "ft_dpo.evaluate", "--stages", "base"])
     _checkpoint_results(results_dir, ckpt_dir)
 
-    _run([py, "-m", "ft_dpo.train_sft", "--config", "configs/sft_t4.yaml"])
+    sft_adapter = Path("outputs/sft_qwen25_3b/adapter")
+    if sft_adapter.exists():
+        print(f"\n>>> Skipping train_sft ({sft_adapter} already exists).", flush=True)
+    else:
+        _run([py, "-m", "ft_dpo.train_sft", "--config", "configs/sft_t4.yaml"])
+
     _run([py, "-m", "ft_dpo.evaluate", "--stages", "base,sft"])
     _checkpoint_results(results_dir, ckpt_dir)
 

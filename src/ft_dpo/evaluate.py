@@ -77,7 +77,7 @@ def _generate_predictions(
     test_records: list[dict[str, Any]],
     max_input_length: int,
     max_new_tokens: int,
-    batch_size: int = 8,
+    batch_size: int = 16,
 ) -> list[dict[str, Any]]:
     import torch
 
@@ -122,6 +122,20 @@ def _generate_predictions(
     finally:
         tokenizer.padding_side = original_padding_side
     return results
+
+
+def _load_existing_comparison(results_dir: Path, dry_run: bool) -> dict[str, dict[str, Any]]:
+    json_path = results_dir / "eval_comparison.json"
+    if not json_path.exists():
+        return {}
+    try:
+        payload = json.loads(json_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return {}
+    if not isinstance(payload, dict) or payload.get("dry_run") != dry_run:
+        return {}
+    stages = payload.get("stages", {})
+    return dict(stages) if isinstance(stages, dict) else {}
 
 
 def _export_results(
@@ -189,8 +203,8 @@ def main(
         Path, typer.Option(help="Directory for JSON/CSV exports.")
     ] = Path("results"),
     max_input_length: int = typer.Option(1024, help="Max prompt token length."),
-    max_new_tokens: int = typer.Option(192, help="Max generated tokens per sample."),
-    batch_size: int = typer.Option(8, help="Batch size for left-padded generation."),
+    max_new_tokens: int = typer.Option(160, help="Max generated tokens per sample."),
+    batch_size: int = typer.Option(16, help="Batch size for left-padded generation."),
     precision: str = typer.Option("auto", help="auto, fp16, or bf16."),
     stages: str = typer.Option(
         "base,sft,sft_dpo", help="Comma-separated stages to evaluate."
@@ -199,14 +213,18 @@ def main(
 ) -> None:
     """Run automated evaluation and export results/eval_comparison.json + CSV."""
     selected = [s.strip() for s in stages.split(",") if s.strip()]
-    comparison: dict[str, dict[str, Any]] = {}
+    comparison = _load_existing_comparison(results_dir, dry_run=dry_run)
+    missing = [s for s in selected if s not in comparison]
+    if missing != selected:
+        skipped = [s for s in selected if s in comparison]
+        console.print(f"[yellow]Skipping already-evaluated stage(s):[/yellow] {', '.join(skipped)}")
 
     if dry_run:
         test_records = load_jsonl(test_path) if test_path.exists() else _build_dry_run_fixture()
-        for stage_name in selected:
+        for stage_name in missing:
             scored = score_predictions(_mock_predictions(test_records, stage_name))
             comparison[stage_name] = scored
-    else:
+    elif missing:
         from peft import PeftModel
 
         test_records = load_jsonl(test_path)
@@ -214,14 +232,14 @@ def main(
         quant = QuantizationConfig(load_in_4bit=True)
         base_model, tokenizer = load_base_model_and_tokenizer(model_name, quant, prec)
 
-        if "base" in selected:
+        if "base" in missing:
             console.print("[cyan]Evaluating Base model...[/cyan]")
             preds = _generate_predictions(
                 base_model, tokenizer, test_records, max_input_length, max_new_tokens, batch_size
             )
             comparison["base"] = score_predictions(preds)
 
-        if "sft" in selected and sft_adapter_dir and sft_adapter_dir.exists():
+        if "sft" in missing and sft_adapter_dir and sft_adapter_dir.exists():
             console.print(f"[cyan]Evaluating SFT adapter ({sft_adapter_dir})...[/cyan]")
             sft_model = PeftModel.from_pretrained(base_model, str(sft_adapter_dir))
             preds = _generate_predictions(
@@ -230,7 +248,7 @@ def main(
             comparison["sft"] = score_predictions(preds)
             base_model = sft_model.unload()
 
-        if "sft_dpo" in selected and dpo_adapter_dir and dpo_adapter_dir.exists():
+        if "sft_dpo" in missing and dpo_adapter_dir and dpo_adapter_dir.exists():
             console.print(f"[cyan]Evaluating SFT+DPO adapter ({dpo_adapter_dir})...[/cyan]")
             dpo_model = PeftModel.from_pretrained(base_model, str(dpo_adapter_dir))
             preds = _generate_predictions(

@@ -12,3 +12,6 @@ data/processed/
 .env.*
 dist/
 build/
+
+*.zip
+command_antigrav_continue.txt
